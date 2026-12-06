@@ -8,8 +8,6 @@ const STRANGER = 99;
 
 const match: MatchForPermission = {
     tournament_id: { user_created: { id: OWNER } },
-    team_a_id: { team_players: [{ user_id: { id: PLAYER_A } }, { user_id: null }] }, // second is a guest
-    team_b_id: { team_players: [{ user_id: { id: PLAYER_B } }] },
 };
 
 const score = { score_a: 21, score_b: 15, match_status: 'done', team_winner: 'abc' };
@@ -32,8 +30,12 @@ describe('canUpdateMatch', () => {
         expect(canUpdateMatch(match, PLAYER_A, { match_status: 'cancelled' }).allowed).toBe(true);
     });
 
-    it('rejects a player outside the match', () => {
-        expect(canUpdateMatch(match, STRANGER, score).allowed).toBe(false);
+    it('lets any logged-in user outside the match enter the score', () => {
+        expect(canUpdateMatch(match, STRANGER, score).allowed).toBe(true);
+    });
+
+    it('rejects a user outside the match changing non-result fields', () => {
+        expect(canUpdateMatch(match, STRANGER, { ...score, round: 3 }).allowed).toBe(false);
     });
 
     it('rejects a player changing teams or other non-result fields', () => {
@@ -46,10 +48,10 @@ describe('canUpdateMatch', () => {
         expect(canUpdateMatch(m, OWNER, { round: 1 }).allowed).toBe(true);
     });
 
-    it('rejects everyone but anonymous-safe when the tournament has no owner', () => {
+    it('still allows results but no other fields when the tournament has no owner', () => {
         const m = { ...match, tournament_id: { user_created: null } };
-        expect(canUpdateMatch(m, STRANGER, score).allowed).toBe(false);
-        expect(canUpdateMatch(m, PLAYER_A, score).allowed).toBe(true);
+        expect(canUpdateMatch(m, STRANGER, score).allowed).toBe(true);
+        expect(canUpdateMatch(m, STRANGER, { round: 1 }).allowed).toBe(false);
     });
 });
 

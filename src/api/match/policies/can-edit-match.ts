@@ -1,5 +1,5 @@
 /**
- * Only the tournament owner or a player in the match may update it; only the owner may delete it.
+ * Any logged-in user may enter a match result; other fields and deleting are owner-only.
  * Creating matches stays open by design (see create-endless-match).
  */
 import { errors } from '@strapi/utils';
@@ -14,8 +14,6 @@ export default async (policyContext, _config, { strapi }) => {
         documentId,
         populate: {
             tournament_id: { populate: { user_created: { fields: ['id'] } } },
-            team_a_id: { populate: { team_players: { populate: { user_id: { fields: ['id'] } } } } },
-            team_b_id: { populate: { team_players: { populate: { user_id: { fields: ['id'] } } } } },
         },
     });
     if (!match) return true; // let the controller answer 404
