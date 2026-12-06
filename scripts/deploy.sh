@@ -25,7 +25,7 @@ echo "🔨 Building admin panel locally..."
 NODE_ENV=production npm run build
 
 echo "📦 Syncing files to server..."
-rsync -avz --progress \
+rsync -az --stats \
   --exclude='.git' \
   --exclude='node_modules' \
   --exclude='.tmp' \
@@ -33,8 +33,9 @@ rsync -avz --progress \
   --exclude='data' \
   ./ "$SERVER_USER@$SERVER_IP:$SERVER_PATH/"
 
-echo "🚀 Installing deps & reloading PM2 on server..."
-ssh "$SERVER_USER@$SERVER_IP" << 'ENDSSH'
+# FORCE_INSTALL=1 npm run deploy:prod → always run npm install on the server
+echo "🚀 Installing deps (if needed) & reloading PM2 on server..."
+ssh "$SERVER_USER@$SERVER_IP" "FORCE_INSTALL=${FORCE_INSTALL:-0} bash -s" << 'ENDSSH'
   # โหลด nvm ถ้ามี
   export NVM_DIR="$HOME/.nvm"
   [ -s "$NVM_DIR/nvm.sh" ] && source "$NVM_DIR/nvm.sh"
@@ -48,7 +49,19 @@ ssh "$SERVER_USER@$SERVER_IP" << 'ENDSSH'
   echo "✅ Found pm2 at: $PM2"
 
   cd /root/www/badminton-service
-  npm install --omit=dev
+
+  # npm install only when package-lock.json changed since the last install (it is slow on the server).
+  # The hash lives inside node_modules, so a wiped node_modules also triggers an install.
+  HASH_FILE="node_modules/.deploy-lock-hash"
+  LOCK_HASH=$(sha256sum package-lock.json | cut -d' ' -f1)
+  if [ "$FORCE_INSTALL" = "1" ] || [ ! -f "$HASH_FILE" ] || [ "$(cat "$HASH_FILE")" != "$LOCK_HASH" ]; then
+    echo "📥 package-lock.json changed — running npm install..."
+    # save the hash only after a successful install, so a failed one is retried next deploy
+    npm install --omit=dev && echo "$LOCK_HASH" > "$HASH_FILE"
+  else
+    echo "⏭️  package-lock.json unchanged — skipping npm install"
+  fi
+
   # startOrReload + --update-env so changes to ecosystem.config.js env (e.g. ENV_PATH) are applied
   $PM2 startOrReload ecosystem.config.js --update-env
   $PM2 save
