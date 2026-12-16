@@ -13,6 +13,15 @@ export default {
             config: {
                 auth: false
             }
+        },
+        {
+            // ▲/▼ บนหน้าอันดับ — ส่งแค่ userId + ตัวเลข (ไม่มีชื่อ/อีเมล) จึงเปิด public เหมือน lifetime-stats
+            method: 'GET',
+            path: '/rankings/movement',
+            handler: 'ranking.getMovement',
+            config: {
+                auth: false
+            }
         }
     ],
 };
